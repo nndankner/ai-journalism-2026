@@ -181,6 +181,28 @@ body {
   background: transparent; border: 0; padding: 6px 0; outline: none; caret-color: var(--accent); }
 .code-row input::placeholder { color: var(--panel-muted); opacity: .5; }
 
+/* מענה בלי קוד */
+.join-cta { margin-top: 22px; padding-top: 18px; border-top: 1px dashed var(--panel-line); text-align: center; }
+.join-cta p { margin: 0; color: var(--panel-muted); font-size: 15px; }
+.join-cta .btn { margin-top: 12px; height: 52px; font-size: 16px; }
+.jf { margin-top: 18px; display: grid; gap: 16px; }
+.jf label.f { display: grid; gap: 6px; font-size: 15px; font-weight: 600; }
+.jf input[type=text], .jf input[type=email], .jf select { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; font-weight: 400;
+  color: var(--panel-fg); background: transparent; border: 1.5px solid var(--panel-line); border-radius: 12px; padding: 12px 14px; outline: none;
+  transition: border-color .2s; -webkit-appearance: none; appearance: none; }
+.jf select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23878fa1' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position: 14px 50%; background-size: 12px 8px; background-repeat: no-repeat; padding-left: 36px; }
+.jf select option { color: #0a0c12; }
+.jf input:focus, .jf select:focus { border-color: var(--accent); }
+.jf input[type=email] { direction: ltr; text-align: right; }
+.jf .bad input, .jf .bad select { border-color: var(--panel-error); }
+.jf .other { margin-top: 6px; }
+.jf .consent { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.55; color: var(--panel-muted); font-weight: 400; }
+.jf .consent input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
+.jf .hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.jf .btn { margin-top: 4px; }
+.jf-back { display: block; margin: 14px auto 0; }
+
 .lbl { display: block; font-family: var(--font-body); font-size: 13px; font-weight: 600; letter-spacing: 0; color: var(--muted); }
 .panel-title .lbl { color: var(--accent); margin-bottom: 2px; }
 .legend .lbl { color: var(--accent); margin-bottom: 6px; }
@@ -474,11 +496,11 @@ async function refresh() {
 // בודקים שוב מדי פעם רק כשלא באמצע מילוי, וכשהמסך גלוי
 function schedulePoll() {
   clearTimeout(pollTimer);
-  if (view === "open" || view === "pre" || view === "enter" || view === "unknown") return;
+  if (view === "open" || view === "pre" || view === "enter" || view === "unknown" || view === "join") return;
   pollTimer = setTimeout(() => { if (document.visibilityState === "visible") refresh(); else schedulePoll(); },
     45000 + Math.random() * 30000);
 }
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && view !== "open" && view !== "pre") refresh(); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && view !== "open" && view !== "pre" && view !== "join") refresh(); });
 
 /* =========================================================
    תצוגה
@@ -523,7 +545,7 @@ function render() {
   }
   else if (view === "enter" || view === "unknown") {
     html = `<div class="panel textured fade">
-      <div class="panel-top"><h2 class="panel-title"><span class="mono">Sign in</span>${view === "unknown" ? "הקוד לא זוהה" : "כניסה לסקר"}</h2></div>
+      <div class="panel-top"><h2 class="panel-title"><span class="lbl">עיתונות בעידן ה־AI</span>${view === "unknown" ? "הקוד לא זוהה" : "כניסה לסקר"}</h2></div>
       <p style="margin:14px 0 0;color:var(--panel-muted)">${view === "unknown"
         ? "בדקו שהקוד הוקלד נכון. אם סרקתם את התג והגעתם לכאן, גשו לעמדת הרישום."
         : "הדרך הקלה היא לסרוק את קוד ה־QR שעל התג שלכם. אפשר גם להקליד את הקוד שמודפס מתחתיו."}</p>
@@ -531,7 +553,12 @@ function render() {
         <div class="code-row"><label for="codeInput">קוד אישי</label>
           <input id="codeInput" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="K7Q2M" value="${view === "unknown" ? esc(code) : ""}"></div>
         <button class="btn" type="submit"><span>כניסה</span>${ARROW}</button>
-      </form></div>`;
+      </form>
+      <div class="join-cta"><p>לא נרשמתם לכנס ואין לכם קוד אישי?</p>
+        <button class="btn ghost" data-act="join"><span>מענה על הסקר בלי קוד</span></button></div></div>`;
+  }
+  else if (view === "join") {
+    html = joinHtml();
   }
   else if (view === "offline") {
     html = `<div class="panel textured fade"><div class="state"><span class="badge muted">!</span><h2>אין חיבור כרגע</h2>
@@ -575,6 +602,43 @@ function render() {
   const input = $("codeInput"); if (input && view === "unknown") input.select();
 }
 
+
+const ORG_TYPES = ["עיתון או קבוצת עיתונות", "אתר חדשות או גוף עיתונות דיגיטלי", "גוף שידור ציבורי", "גוף שידור מסחרי בטלוויזיה",
+  "תחנת רדיו או רשת רדיו", "סוכנות ידיעות", "גוף עיתונות עצמאי או עיתונות תחקירים", "חברת טכנולוגיה או AI", "חברת תוכן שיווק או יחסי ציבור",
+  "מוסד אקדמי או מכון מחקר", "גוף ממשלתי או רשות ציבורית", "גוף רגולציה או פיקוח", "ארגון מקצועי או איגוד עובדים", "עמותה או ארגון חברה אזרחית",
+  ["עצמאי או ללא שיוך ארגוני", "עצמאי/ת או ללא שיוך ארגוני"], "אחר"];
+const ROLES = [["כתב", "כתב/ת"], ["עורך", "עורך/ת"], ["עורך ראשי", "עורך/ת ראשי/ת"], ["מנהל במערכת חדשות", "מנהל/ת במערכת חדשות"], ["מו״ל", "מו״ל/ית"],
+  ["בעלים של ארגון תקשורת או יזם", "בעלים של ארגון תקשורת או יזם/ית"], ["מגיש או שדרן", "מגיש/ה או שדרן/ית"], ["מפיק", "מפיק/ה"], ["תחקירן", "תחקירן/ית"],
+  ["צלם או עורך וידאו", "צלם/ת או עורך/ת וידאו"], ["איש AI או דאטה", "עובד/ת בתחום AI או דאטה"], ["איש טכנולוגיה או פיתוח מוצר", "עובד/ת בתחום טכנולוגיה או פיתוח מוצר"],
+  ["מנהל תוכן או דיגיטל", "מנהל/ת תוכן או דיגיטל"], ["מנהל שיווק או תקשורת", "מנהל/ת שיווק או תקשורת"], ["יועץ משפטי או עורך דין", "יועץ/ת משפטי/ת או עורך/ת דין"],
+  ["רגולטור או איש פיקוח", "רגולטור/ית או גורם פיקוח"], ["קובע מדיניות או עובד ציבור", "קובע/ת מדיניות או עובד/ת ציבור"], ["חוקר או מרצה", "חוקר/ת או מרצה"],
+  ["סטודנט", "סטודנט/ית"], ["נציג ארגון מקצועי או חברה אזרחית", "נציג/ה של ארגון מקצועי או חברה אזרחית"], "אחר"];
+let joinVals = {}, joinBusy = false, joinMsg = "", joinBad = [];
+function joinHtml() {
+  const v = k => esc(joinVals[k] || ""), bad = k => joinBad.includes(k) ? " bad" : "";
+  const opts = (list, cur) => list.map(o => { const [val, lab] = Array.isArray(o) ? o : [o, o];
+    return `<option value="${esc(val)}" ${cur === val ? "selected" : ""}>${esc(lab)}</option>`; }).join("");
+  return `<div class="panel textured fade">
+    <div class="panel-top"><h2 class="panel-title"><span class="lbl">מענה בלי קוד</span>פרטים לפני השאלון</h2></div>
+    <p style="margin:14px 0 0;color:var(--panel-muted)">ממלאים את הפרטים פעם אחת, ומיד אחר כך עוברים לשאלון (כ־3 דקות). התשובות מוצגות בכנס באופן מצרפי בלבד.</p>
+    <form id="joinForm" class="jf" novalidate>
+      <label class="f${bad("fullName")}">שם מלא<input type="text" name="fullName" autocomplete="name" value="${v("fullName")}" required></label>
+      <label class="f${bad("email")}">אימייל<input type="email" name="email" autocomplete="email" inputmode="email" value="${v("email")}" required></label>
+      <div class="${bad("orgType")}"><label class="f">סוג הארגון<select name="orgType" required>
+        <option value="" ${joinVals.orgType ? "" : "selected"} disabled>בחרו סוג ארגון</option>${opts(ORG_TYPES, joinVals.orgType)}</select></label>
+        <input class="other" type="text" name="orgTypeOther" placeholder="פרטו את סוג הארגון" aria-label="סוג ארגון אחר" value="${v("orgTypeOther")}" ${joinVals.orgType === "אחר" ? "" : "hidden"}></div>
+      <div class="${bad("role")}"><label class="f">התפקיד העיקרי<select name="role" required>
+        <option value="" ${joinVals.role ? "" : "selected"} disabled>בחרו תפקיד</option>${opts(ROLES, joinVals.role)}</select></label>
+        <input class="other" type="text" name="roleOther" placeholder="פרטו את התפקיד" aria-label="תפקיד אחר" value="${v("roleOther")}" ${joinVals.role === "אחר" ? "" : "hidden"}></div>
+      <label class="f${bad("organization")}">שם הארגון<input type="text" name="organization" autocomplete="organization" placeholder="לדוגמה: שם המערכת או המוסד" value="${v("organization")}" required></label>
+      <label class="consent"><input type="checkbox" name="researchConsent" ${joinVals.researchConsent ? "checked" : ""}>
+        <span>אני מסכים/ה שתשובותיי ישמשו גם למחקר המלווה את הכנס. המידע האישי יישאר אנונימי.</span></label>
+      <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <button class="btn ${joinBusy ? "busy" : ""}" type="submit" ${joinBusy ? "disabled" : ""}><span>${joinBusy ? "רגע…" : "המשך לשאלון"}</span>${joinBusy ? "" : ARROW}</button>
+      <div class="status ${joinMsg && joinMsg.startsWith("✓") ? "info" : ""}" role="alert">${esc(joinMsg)}</div>
+    </form>
+    <button class="linkbtn jf-back" data-act="join-back">יש לי קוד אישי</button></div>`;
+}
 
 const ROLE_LABELS = {
   "כתב": "כתב/ת", "עורך": "עורך/ת", "עורך ראשי": "עורך/ת ראשי/ת", "מנהל במערכת חדשות": "מנהל/ת במערכת חדשות",
@@ -937,6 +1001,8 @@ main.addEventListener("click", async (e) => {
   }
   const act = b.dataset.act;
   if (act === "retry") { view = "loading"; render(); refresh(); }
+  if (act === "join") { joinMsg = ""; joinBad = []; view = "join"; render(); window.scrollTo(0, 0); }
+  if (act === "join-back") { view = "enter"; render(); }
   if (act === "switch") { try { localStorage.removeItem(CODE_KEY); } catch (err) {} code = ""; S = null; history.replaceState(null, "", location.pathname); view = "enter"; render(); }
   if (act === "send") {
     if (sending) return;
@@ -958,6 +1024,53 @@ main.addEventListener("click", async (e) => {
     }
     sending = false; render(); schedulePoll();
   }
+});
+
+main.addEventListener("input", (e) => {
+  const f = e.target.form; if (!f || f.id !== "joinForm") return;
+  readJoin(f);
+  const box = e.target.closest(".bad"); if (box) box.classList.remove("bad");
+  const k = e.target.name.replace(/Other$/, ""); joinBad = joinBad.filter(x => x !== k);
+});
+main.addEventListener("change", (e) => {
+  const f = e.target.form; if (!f || f.id !== "joinForm") return;
+  readJoin(f);
+  const box = e.target.closest(".bad"); if (box && e.target.tagName === "SELECT") { box.classList.remove("bad"); joinBad = joinBad.filter(x => x !== e.target.name); }
+  if (e.target.name === "orgType" || e.target.name === "role") {
+    const o = f.elements[e.target.name + "Other"]; o.hidden = e.target.value !== "אחר"; if (!o.hidden) o.focus();
+  }
+});
+function readJoin(f) {
+  ["fullName", "email", "orgType", "orgTypeOther", "role", "roleOther", "organization", "website"].forEach(k => { joinVals[k] = (f.elements[k].value || "").trim(); });
+  joinVals.researchConsent = f.elements.researchConsent.checked;
+}
+main.addEventListener("submit", async (e) => {
+  if (e.target.id !== "joinForm") return;
+  e.preventDefault();
+  if (joinBusy) return;
+  readJoin(e.target);
+  const J = joinVals;
+  joinBad = [];
+  if (!J.fullName) joinBad.push("fullName");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(J.email)) joinBad.push("email");
+  if (!J.orgType || (J.orgType === "אחר" && !J.orgTypeOther)) joinBad.push("orgType");
+  if (!J.role || (J.role === "אחר" && !J.roleOther)) joinBad.push("role");
+  if (!J.organization) joinBad.push("organization");
+  if (joinBad.length) { joinMsg = joinBad.includes("email") && joinBad.length === 1 ? "כתובת האימייל לא תקינה." : "נא למלא את כל השדות המסומנים."; render(); return; }
+  joinBusy = true; joinMsg = ""; render();
+  try {
+    const res = await withRetry(() => api("join", { fullName: J.fullName, email: J.email, orgType: J.orgType, orgTypeOther: J.orgTypeOther,
+      role: J.role, roleOther: J.roleOther, organization: J.organization, researchConsent: J.researchConsent ? "כן" : "לא", website: J.website }), 3);
+    if (res && res.ok && res.code) {
+      code = res.code; try { localStorage.setItem(CODE_KEY, code); } catch (err) {}
+      history.replaceState(null, "", location.pathname + "?c=" + encodeURIComponent(code));
+      joinBusy = false; joinVals = {}; view = "loading"; render(); refresh(); return;
+    }
+    joinMsg = res && res.error === "exists"
+      ? "✓ לכתובת הזו כבר יש קישור אישי לסקר. שלחנו אותו עכשיו לתיבת המייל שלך."
+      : res && res.error === "missing" ? "נא למלא את כל השדות." : "משהו השתבש. נסו שוב בעוד רגע.";
+  } catch (err) { joinMsg = "אין חיבור כרגע. בדקו את החיבור לאינטרנט ונסו שוב."; }
+  joinBusy = false; render();
 });
 
 main.addEventListener("submit", (e) => {
@@ -994,6 +1107,7 @@ function mock(action, p) {
   return new Promise(res => setTimeout(() => {
     if (action === "submit") { MOCK.answered.push(p.stage); return res({ ok: true }); }
     if (action === "save") { Object.assign(MOCK.mine, JSON.parse(p.answers)); return res({ ok: true, mine: Object.assign({}, MOCK.mine) }); }
+    if (action === "join") { if (/exists/.test(p.email)) return res({ ok: false, error: "exists" }); MOCK.mode = "pre"; MOCK.attendee = { name: p.fullName, role: p.role }; return res({ ok: true, code: "NEW01" }); }
     const known = MOCK.mode !== "unknown";
     if (known && MOCK.mode === "pre") return res({ ok: true, serverNow: Date.now(), attendee: MOCK.attendee, stages: [{ id: "pre", order: 0, title: "שאלון לפני הכנס" }],
       answered: [], mine: Object.assign({}, MOCK.mine),
